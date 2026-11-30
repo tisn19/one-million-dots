@@ -1,0 +1,838 @@
+<title>One Million Dots</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Color+Emoji&display=swap">
+<style>
+/* Layout: masthead with the global counter, then the map as the stage beside a scoreboard rail; the rail drops under the map on phones */
+:root{
+  --bg:#F1F4F6; --surface:#FFFFFF; --fg:#13202A; --muted:#5A6B78; --line:#D8E0E6;
+  --ocean:#E2EAF0; --land:#C6D2DB; --land-edge:#EEF2F5; --grid:rgba(19,32,42,.06);
+  --dot:#557591; --home:#D1185E; --rival:#B87400; --home-soft:rgba(209,24,94,.10); --rival-soft:rgba(184,116,0,.12);
+  --font-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,"Cascadia Mono",monospace;
+  --font-flag:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0B131A; --surface:#111D27; --fg:#E4EDF3; --muted:#8C9DAA; --line:#223240;
+    --ocean:#0E1A24; --land:#1D2C39; --land-edge:#0E1A24; --grid:rgba(228,237,243,.05);
+    --dot:#7192AE; --home:#FF4F8B; --rival:#F2B33D; --home-soft:rgba(255,79,139,.14); --rival-soft:rgba(242,179,61,.14);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0B131A; --surface:#111D27; --fg:#E4EDF3; --muted:#8C9DAA; --line:#223240;
+  --ocean:#0E1A24; --land:#1D2C39; --land-edge:#0E1A24; --grid:rgba(228,237,243,.05);
+  --dot:#7192AE; --home:#FF4F8B; --rival:#F2B33D; --home-soft:rgba(255,79,139,.14); --rival-soft:rgba(242,179,61,.14);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.5}
+.flag{font-family:var(--font-flag);font-style:normal;line-height:1}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--home);outline-offset:2px}
+
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* Masthead */
+.top{padding-block:18px 10px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 28px}
+.brand{display:flex;flex-direction:column;gap:4px;min-width:0}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800;font-size:clamp(24px,3.2vw,34px);letter-spacing:-.02em;line-height:1}
+.logo i{width:.55em;height:.55em;border-radius:50%;background:var(--home);box-shadow:0 0 0 5px var(--home-soft)}
+.tagline{color:var(--muted);margin:0;max-width:58ch}
+.proto{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;width:max-content;max-width:100%}
+.counter{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:min(100%,320px)}
+.counter-row{display:flex;align-items:baseline;gap:8px}
+.counter-big{font-family:var(--font-display);font-size:clamp(28px,3.6vw,40px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.counter-goal{color:var(--muted);font-size:14px}
+.progress{width:100%;height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+.progress b{display:block;height:100%;background:var(--home);border-radius:inherit;min-width:3px;transition:width .6s ease}
+.counter-sub{font-size:13px;color:var(--muted)}
+
+/* Stage */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding-block:8px 32px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
+.map{position:relative;width:100%;aspect-ratio:2.05;background:var(--ocean);border-radius:var(--radius);overflow:hidden;cursor:crosshair;touch-action:manipulation}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.map-loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.12);transform:translate(-50%,calc(-100% - 12px));z-index:2}
+.tip strong{font-weight:600}
+.stage-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 18px;align-items:center;font-size:13px;color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:0;padding:0}
+.legend li{display:flex;align-items:center;gap:6px}
+.sw{width:9px;height:9px;border-radius:50%}
+.sw.home{background:var(--home)} .sw.rival{background:var(--rival)} .sw.dot{background:var(--dot)}
+.cta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+/* Buttons */
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--home);border-color:var(--home);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.6;cursor:progress}
+
+/* Rail */
+.rail{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.panel h2{font-family:var(--font-display);font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0;color:var(--muted)}
+select.home-select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 8px;max-width:190px}
+.team-main{display:flex;align-items:center;gap:14px}
+.team-main .flag{font-size:44px}
+.team-rank{font-family:var(--font-display);font-weight:800;font-size:40px;line-height:1;letter-spacing:-.02em}
+.team-rank small{font-size:15px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:6px}
+.team-meta{font-size:13px;color:var(--muted)}
+.rival-line{margin:0;font-size:15px}
+.rival-line strong{color:var(--rival);font-family:var(--font-num);font-weight:500}
+.duel{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--line);gap:2px}
+.duel .a{background:var(--home)} .duel .b{background:var(--rival)}
+.duel-labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+
+.tabs{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px}
+.tabs button{border:0;background:transparent;padding:4px 10px;border-radius:7px;font-size:13px;cursor:pointer;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.board li{display:grid;grid-template-columns:28px 24px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 6px;border-radius:8px;position:relative}
+.board li .bar{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:var(--grid);z-index:0}
+.board li > *:not(.bar){position:relative;z-index:1}
+.board li.is-home{background:var(--home-soft)}
+.board li.is-rival{background:var(--rival-soft)}
+.board .rk{font-family:var(--font-num);font-size:13px;color:var(--muted);text-align:right}
+.board .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.board .val{font-family:var(--font-num);font-size:13px;font-variant-numeric:tabular-nums}
+.board .gap{height:1px;background:var(--line);margin:4px 0;padding:0;display:block}
+.board-note{font-size:12px;color:var(--muted);margin:0}
+
+.feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+.feed li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;font-size:14px;align-items:start}
+.feed li .t{font-family:var(--font-num);font-size:12px;color:var(--muted)}
+.feed li.overtake .txt{font-weight:600}
+.feed li.mine .txt{color:var(--home);font-weight:600}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--home);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+
+/* Dialogs */
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--fg);padding:0;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(8,14,20,.55)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:14px}
+.dlg h3{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-.01em;margin:0;text-wrap:balance}
+.dlg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.x{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:600}
+.field input,.field select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 12px;width:100%}
+.err{color:var(--home);font-size:13px;min-height:1em;margin:0}
+.packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border:0;margin:0;padding:0}
+.packs legend{font-size:13px;font-weight:600;margin-bottom:6px;padding:0}
+.pack{position:relative}
+.pack input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.pack span{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:12px;padding:10px;height:100%;background:var(--bg)}
+.pack b{font-family:var(--font-num);font-weight:500;font-size:20px}
+.pack em{font-style:normal;font-size:12px;color:var(--muted)}
+.pack input:checked + span{border-color:var(--home);box-shadow:0 0 0 1px var(--home);background:var(--home-soft)}
+.pack input:focus-visible + span{outline:2px solid var(--home);outline-offset:2px}
+.summary{font-size:14px;margin:0;padding:10px 12px;border-radius:10px;background:var(--bg)}
+.fine{font-size:12px;color:var(--muted);margin:0}
+.share-canvas{width:100%;height:auto;border-radius:12px;display:block;background:#0E1A24}
+textarea.share-text{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;resize:none;font-size:14px;color:var(--fg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row .btn{flex:1 1 140px}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;max-width:calc(100vw - 32px)}
+
+@media (prefers-reduced-motion: reduce){
+  .live::before{animation:none}
+  .progress b{transition:none}
+}
+</style>
+
+<header class="wrap top">
+  <div class="brand">
+    <div class="logo"><i aria-hidden="true"></i>One Million Dots</div>
+    <p class="tagline">Put your name on the world map for $1. Every dot counts for your country.</p>
+    <span class="proto">Prototype · demo numbers · payments simulated</span>
+  </div>
+  <div class="counter" aria-live="polite">
+    <div class="counter-row"><span class="counter-big" id="total">0</span><span class="counter-goal">/ 1,000,000 dots</span></div>
+    <div class="progress" aria-hidden="true"><b id="progress" style="width:0"></b></div>
+    <div class="counter-sub"><span class="num" id="countries">0</span> countries on the board</div>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <section class="stage" aria-label="World map">
+    <div class="map" id="map">
+      <canvas id="base" aria-label="World map with dots. Click a country to place your dot." role="img"></canvas>
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div class="map-loading" id="loading">Loading the map…</div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="stage-foot">
+      <ul class="legend">
+        <li><span class="sw home"></span><span id="lg-home">Your country</span></li>
+        <li><span class="sw rival"></span><span id="lg-rival">Country to beat</span></li>
+        <li><span class="sw dot"></span>Everyone else</li>
+      </ul>
+      <div class="cta-row">
+        <span>Click any country to place a dot</span>
+        <button class="btn primary" id="cta" type="button">Place your dot</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section class="panel" aria-labelledby="h-team">
+      <div class="panel-head">
+        <h2 id="h-team">Your country</h2>
+        <select class="home-select" id="home-select" aria-label="Choose your country"></select>
+      </div>
+      <div class="team-main">
+        <span class="flag" id="team-flag"></span>
+        <div>
+          <div class="team-rank" id="team-rank">#–</div>
+          <div class="team-meta" id="team-meta"></div>
+        </div>
+      </div>
+      <p class="rival-line" id="rival-line"></p>
+      <div class="duel" id="duel" aria-hidden="true"><span class="a"></span><span class="b"></span></div>
+      <div class="duel-labels" aria-hidden="true"><span id="duel-a"></span><span id="duel-b"></span></div>
+      <button class="btn primary block" id="team-add" type="button">Add dots</button>
+    </section>
+
+    <section class="panel" aria-labelledby="h-board">
+      <div class="panel-head">
+        <h2 id="h-board">Leaderboard</h2>
+        <div class="tabs" role="tablist" aria-label="Ranking">
+          <button type="button" role="tab" id="tab-total" aria-selected="true">Total dots</button>
+          <button type="button" role="tab" id="tab-capita" aria-selected="false">Per million people</button>
+        </div>
+      </div>
+      <ol class="board" id="board"></ol>
+      <p class="board-note" id="board-note"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-feed">
+      <div class="panel-head">
+        <h2 id="h-feed">What's happening</h2>
+        <span class="live">simulated</span>
+      </div>
+      <ul class="feed" id="feed" aria-live="polite"></ul>
+    </section>
+  </aside>
+</main>
+
+<dialog id="buy" aria-labelledby="buy-title">
+  <form class="dlg" id="buy-form" novalidate>
+    <div class="dlg-head">
+      <h3 id="buy-title">Place your dot</h3>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <div class="field">
+      <label for="buy-country">Country</label>
+      <select id="buy-country"></select>
+    </div>
+    <div class="field">
+      <label for="buy-name">Name on your dot</label>
+      <input id="buy-name" maxlength="24" autocomplete="nickname" placeholder="e.g. Timur from Almaty">
+      <p class="err" id="buy-err"></p>
+    </div>
+    <fieldset class="packs">
+      <legend>How many dots</legend>
+      <label class="pack"><input type="radio" name="pack" value="0" id="pack-1" checked><span><b>1</b><em>$1</em></span></label>
+      <label class="pack"><input type="radio" name="pack" value="1" id="pack-5"><span><b>5</b><em>$4 · save 20%</em></span></label>
+      <label class="pack"><input type="radio" name="pack" value="2" id="pack-25"><span><b>25</b><em>$15 · save 40%</em></span></label>
+    </fieldset>
+    <p class="summary" id="buy-summary"></p>
+    <button class="btn primary block" type="submit" id="buy-pay">Pay $1 with PayPal</button>
+    <p class="fine">Prototype: no money is charged and nothing is saved. In the live version this button opens PayPal.</p>
+  </form>
+</dialog>
+
+<dialog id="share" aria-labelledby="share-title">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h3 id="share-title">You're on the map</h3>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <canvas class="share-canvas" id="card" width="1080" height="1350" role="img" aria-label="Share card"></canvas>
+    <textarea class="share-text" id="share-text" rows="3" readonly aria-label="Share text"></textarea>
+    <div class="row">
+      <button class="btn primary" type="button" id="copy">Copy share text</button>
+      <button class="btn" type="button" data-close>Back to the map</button>
+    </div>
+    <p class="fine">In the live version the card downloads as an image for Instagram and TikTok.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ---------- Data ---------- */
+// [ISO alpha-2, ISO numeric (world-atlas id), name, population in millions (approx.)]
+const META = [
+  ['KZ','398','Kazakhstan',20.3],['UZ','860','Uzbekistan',36.4],['KG','417','Kyrgyzstan',7.1],['TJ','762','Tajikistan',10.1],['TM','795','Turkmenistan',6.5],['MN','496','Mongolia',3.4],
+  ['RU','643','Russia',144],['UA','804','Ukraine',37],['BY','112','Belarus',9.2],['GE','268','Georgia',3.7],['AM','051','Armenia',3.0],['AZ','031','Azerbaijan',10.4],
+  ['TR','792','Türkiye',85.3],['DE','276','Germany',84.5],['FR','250','France',68.2],['GB','826','United Kingdom',68.3],['ES','724','Spain',48.6],['IT','380','Italy',59.0],
+  ['PT','620','Portugal',10.5],['IE','372','Ireland',5.3],['NL','528','Netherlands',17.9],['PL','616','Poland',36.7],['CZ','203','Czechia',10.9],['HU','348','Hungary',9.6],
+  ['RO','642','Romania',19.0],['GR','300','Greece',10.4],['SE','752','Sweden',10.6],['NO','578','Norway',5.5],['FI','246','Finland',5.6],['IS','352','Iceland',0.39],
+  ['EE','233','Estonia',1.37],['LV','428','Latvia',1.88],['LT','440','Lithuania',2.86],
+  ['US','840','United States',335],['CA','124','Canada',40.1],['MX','484','Mexico',129],['CU','192','Cuba',11.0],['BR','076','Brazil',216],['AR','032','Argentina',46.7],
+  ['CL','152','Chile',19.6],['CO','170','Colombia',52.1],['PE','604','Peru',34.4],['EC','218','Ecuador',18.2],['VE','862','Venezuela',28.3],
+  ['IN','356','India',1429],['PK','586','Pakistan',240],['BD','050','Bangladesh',173],['AF','004','Afghanistan',41.5],['CN','156','China',1410],['JP','392','Japan',124],
+  ['KR','410','South Korea',51.7],['ID','360','Indonesia',278],['PH','608','Philippines',117],['VN','704','Vietnam',99.5],['TH','764','Thailand',71.8],['MY','458','Malaysia',34.3],
+  ['AU','036','Australia',26.6],['NZ','554','New Zealand',5.2],
+  ['NG','566','Nigeria',224],['EG','818','Egypt',113],['ZA','710','South Africa',62.4],['KE','404','Kenya',55.1],['MA','504','Morocco',37.8],['DZ','012','Algeria',45.6],['AO','024','Angola',36.7],
+  ['SA','682','Saudi Arabia',36.9],['AE','784','United Arab Emirates',9.5],['IR','364','Iran',89.2],['IQ','368','Iraq',45.5],['IL','376','Israel',9.8],['SY','760','Syria',23.2],['YE','887','Yemen',34.4]
+];
+// Demo starting counts (not real data)
+const SEED = {US:3900,BR:3150,MX:2980,IN:2700,DE:1520,TR:1460,ID:1380,PH:1290,UZ:1262,KZ:1181,GB:1100,FR:980,PL:870,ES:820,IT:790,NG:760,AR:730,CO:640,EG:610,CA:590,
+  JP:560,KR:540,VN:520,PK:500,RU:480,UA:470,MA:430,SA:400,TH:390,KG:388,CN:300,NL:300,PT:280,EE:262,AU:260,ZA:240,KE:230,CL:220,PE:210,MY:200,BD:180,IE:160,GE:150,
+  IR:150,SE:140,AE:140,CZ:130,AZ:125,AM:120,RO:120,MN:110,GR:110,HU:100,DZ:100,FI:90,IL:90,NO:85,NZ:80,LT:70,TJ:70,LV:55,BY:60,IQ:60,VE:60,EC:50,IS:40,AO:40,TM:20,AF:15,CU:10,SY:10,YE:5};
+// Rivalries we never suggest, so the game stays a game
+const BLOCKED = [['RU','UA'],['AM','AZ'],['IN','PK'],['SA','IR'],['IL','IR'],['IL','SY'],['GR','TR'],['KR','JP'],['CN','JP']];
+const PACKS = [{n:1,price:1},{n:5,price:4},{n:25,price:15}];
+const BAD_WORDS = ['fuck','shit','bitch','cunt','nazi','hitler','porn','whore'];
+
+/* ---------- Helpers ---------- */
+const $ = (s) => document.querySelector(s);
+const fmt = new Intl.NumberFormat('en-US');
+const fmt1 = new Intl.NumberFormat('en-US',{maximumFractionDigits:1,minimumFractionDigits:1});
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const flagOf = (a2) => a2 ? String.fromCodePoint(...[...a2].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '🌐';
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ordinal = (n) => '#' + fmt.format(n);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+/* ---------- State ---------- */
+let countries = [];          // {id,a2,name,pop,count,feature,bounds,sPath}
+let byA2 = new Map();
+let dots = [];               // {lon,lat,ci,mine,x,y}
+let homeIdx = -1;
+let mode = 'total';
+let hoverIdx = -1;
+let pending = null;          // {lon,lat,ci} chosen point while buying
+let pulses = [];
+let T = {};                  // resolved theme colours for canvas
+let proj, geoPath, landFC, borders;
+let W = 0, H = 0, DPR = 1;
+const baseCv = $('#base'), fxCv = $('#fx');
+const bctx = baseCv.getContext('2d'), fctx = fxCv.getContext('2d');
+// Offscreen sampler used to scatter dots inside a country's shape
+const SW = 1200, SH = 585;
+const sCv = document.createElement('canvas'); sCv.width = SW; sCv.height = SH;
+const sctx = sCv.getContext('2d', {willReadFrequently:true});
+let sProj, sPathGen;
+
+function readTheme(){
+  const cs = getComputedStyle(document.documentElement);
+  const g = (n) => cs.getPropertyValue(n).trim();
+  T = {ocean:g('--ocean'), land:g('--land'), edge:g('--land-edge'), grid:g('--grid'), dot:g('--dot'),
+       home:g('--home'), rival:g('--rival'), homeSoft:g('--home-soft'), rivalSoft:g('--rival-soft'), fg:g('--fg'), surface:g('--surface')};
+}
+
+/* ---------- Ranking ---------- */
+function ranking(m = 'total'){
+  const list = countries.filter(c => c.count > 0 || countries.indexOf(c) === homeIdx);
+  if (m === 'capita') {
+    return list.filter(c => c.pop && c.count >= 20)
+      .sort((a,b) => b.count/b.pop - a.count/a.pop || a.name.localeCompare(b.name));
+  }
+  return list.sort((a,b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+const isBlocked = (a,b) => BLOCKED.some(([x,y]) => (x===a && y===b) || (x===b && y===a));
+function rivalOf(idx){
+  const r = ranking('total'); const me = countries[idx];
+  const pos = r.indexOf(me);
+  for (let j = pos - 1; j >= 0; j--) {
+    if (!isBlocked(me.a2, r[j].a2)) return {c:r[j], ahead:true, rank:j+1};
+  }
+  for (let j = pos + 1; j < r.length; j++) {
+    if (!isBlocked(me.a2, r[j].a2)) return {c:r[j], ahead:false, rank:j+1};
+  }
+  return null;
+}
+const rankOf = (c) => ranking('total').indexOf(c) + 1;
+
+/* ---------- Map geometry ---------- */
+function inBounds(c, lon, lat){
+  const [[w,s],[e,n]] = c.bounds;
+  if (lat < s || lat > n) return false;
+  return w <= e ? (lon >= w && lon <= e) : (lon >= w || lon <= e);
+}
+function countryAt(lon, lat){
+  for (let i = 0; i < countries.length; i++) {
+    const c = countries[i];
+    if (inBounds(c, lon, lat) && d3.geoContains(c.feature, [lon, lat])) return i;
+  }
+  return -1;
+}
+// Rasterise a country once, then pick random pixels inside it (fast even for 40k dots)
+function samplePoint(ci){
+  const c = countries[ci];
+  if (!c.pix) {
+    const b = sPathGen.bounds(c.feature);
+    const x0 = Math.max(0, Math.floor(b[0][0])), y0 = Math.max(0, Math.floor(b[0][1]));
+    const x1 = Math.min(SW, Math.ceil(b[1][0])), y1 = Math.min(SH, Math.ceil(b[1][1]));
+    const w = x1 - x0, h = y1 - y0; const pix = [];
+    if (w > 0 && h > 0) {
+      sctx.clearRect(x0, y0, w, h);
+      sctx.beginPath(); sPathGen(c.feature); sctx.fillStyle = '#000'; sctx.fill();
+      const data = sctx.getImageData(x0, y0, w, h).data;
+      for (let k = 0, n = w*h; k < n; k++) if (data[k*4+3] > 127) pix.push(k);
+      sctx.clearRect(x0, y0, w, h);
+    }
+    c.pix = pix; c.pixW = w; c.pixX = x0; c.pixY = y0;
+  }
+  if (!c.pix.length) return d3.geoCentroid(c.feature);
+  const k = c.pix[Math.floor(Math.random()*c.pix.length)];
+  return sProj.invert([c.pixX + (k % c.pixW) + Math.random(), c.pixY + Math.floor(k / c.pixW) + Math.random()]);
+}
+function addDot(ci, lonlat, mine){
+  const d = {lon:lonlat[0], lat:lonlat[1], ci, mine:!!mine, x:0, y:0};
+  if (proj) { const p = proj(lonlat); d.x = p[0]; d.y = p[1]; }
+  dots.push(d); return d;
+}
+
+/* ---------- Drawing ---------- */
+function resize(){
+  const r = $('#map').getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height); DPR = Math.min(window.devicePixelRatio || 1, 2);
+  for (const cv of [baseCv, fxCv]) { cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR); }
+  proj = d3.geoNaturalEarth1().fitExtent([[6,6],[W-6,H-6]], landFC);
+  geoPath = d3.geoPath(proj, bctx);
+  for (const d of dots) { const p = proj([d.lon, d.lat]); d.x = p[0]; d.y = p[1]; }
+  drawBase();
+}
+function drawBase(){
+  if (!proj) return;
+  const rv = homeIdx >= 0 ? rivalOf(homeIdx) : null;
+  const rivalIdx = rv ? countries.indexOf(rv.c) : -1;
+  bctx.setTransform(DPR,0,0,DPR,0,0);
+  bctx.clearRect(0,0,W,H);
+  bctx.fillStyle = T.ocean; bctx.fillRect(0,0,W,H);
+  bctx.beginPath(); geoPath(d3.geoGraticule10()); bctx.strokeStyle = T.grid; bctx.lineWidth = 1; bctx.stroke();
+  bctx.beginPath(); geoPath(landFC); bctx.fillStyle = T.land; bctx.fill();
+  const tint = (i, col) => { if (i < 0) return; bctx.beginPath(); geoPath(countries[i].feature); bctx.fillStyle = col; bctx.fill(); };
+  tint(homeIdx, T.homeSoft); tint(rivalIdx, T.rivalSoft);
+  if (hoverIdx >= 0) { tint(hoverIdx, T.grid); tint(hoverIdx, T.grid); }
+  bctx.beginPath(); geoPath(borders); bctx.strokeStyle = T.edge; bctx.lineWidth = .7; bctx.stroke();
+  if (hoverIdx >= 0) { bctx.beginPath(); geoPath(countries[hoverIdx].feature); bctx.strokeStyle = T.fg; bctx.globalAlpha = .55; bctx.lineWidth = 1.2; bctx.stroke(); bctx.globalAlpha = 1; }
+
+  const s = Math.max(1.3, W/760);
+  const pass = (filter, color, alpha) => {
+    bctx.fillStyle = color; bctx.globalAlpha = alpha;
+    for (const d of dots) if (filter(d)) bctx.fillRect(d.x - s/2, d.y - s/2, s, s);
+  };
+  pass(d => d.ci !== homeIdx && d.ci !== rivalIdx && !d.mine, T.dot, .55);
+  pass(d => d.ci === rivalIdx && !d.mine, T.rival, .85);
+  pass(d => d.ci === homeIdx && !d.mine, T.home, .9);
+  bctx.globalAlpha = 1;
+  for (const d of dots) if (d.mine) {
+    bctx.beginPath(); bctx.arc(d.x, d.y, s*2.2, 0, Math.PI*2);
+    bctx.fillStyle = T.home; bctx.fill(); bctx.lineWidth = 1.5; bctx.strokeStyle = T.surface; bctx.stroke();
+  }
+}
+let fxRunning = false;
+function kickFx(){ if (!fxRunning) { fxRunning = true; requestAnimationFrame(fxFrame); } }
+function fxFrame(now){
+  fctx.setTransform(DPR,0,0,DPR,0,0);
+  fctx.clearRect(0,0,W,H);
+  pulses = pulses.filter(p => now - p.t0 < 1300);
+  for (const p of pulses) {
+    const k = (now - p.t0) / 1300;
+    fctx.beginPath(); fctx.arc(p.x, p.y, 2 + k*16, 0, Math.PI*2);
+    fctx.strokeStyle = p.color; fctx.globalAlpha = 1 - k; fctx.lineWidth = 1.5; fctx.stroke();
+  }
+  fctx.globalAlpha = 1;
+  if (pending && proj) {
+    const [x,y] = proj([pending.lon, pending.lat]);
+    fctx.beginPath(); fctx.arc(x, y, 6, 0, Math.PI*2); fctx.fillStyle = T.home; fctx.fill();
+    fctx.lineWidth = 2; fctx.strokeStyle = T.surface; fctx.stroke();
+    fctx.beginPath(); fctx.arc(x, y, 11, 0, Math.PI*2); fctx.strokeStyle = T.home; fctx.lineWidth = 1.5; fctx.stroke();
+  }
+  if (pulses.length || pending) requestAnimationFrame(fxFrame); else { fxRunning = false; fctx.clearRect(0,0,W,H); }
+}
+function pulse(d, color){
+  if (reduceMotion) return;
+  pulses.push({x:d.x, y:d.y, t0:performance.now(), color}); kickFx();
+}
+
+/* ---------- UI rendering ---------- */
+function renderCounter(){
+  const total = countries.reduce((s,c) => s + c.count, 0);
+  $('#total').textContent = fmt.format(total);
+  $('#progress').style.width = Math.max(0.3, total/1e6*100) + '%';
+  $('#countries').textContent = countries.filter(c => c.count > 0).length;
+  return total;
+}
+function renderTeam(){
+  const me = countries[homeIdx]; if (!me) return;
+  const rank = rankOf(me);
+  $('#team-flag').textContent = flagOf(me.a2);
+  $('#team-rank').innerHTML = esc(ordinal(rank)) + '<small>' + esc(me.name) + '</small>';
+  $('#team-meta').textContent = fmt.format(me.count) + ' dots' + (me.pop ? ' · ' + fmt1.format(me.count/me.pop) + ' per million people' : '');
+  $('#team-add').textContent = 'Add dots for ' + me.name;
+  $('#lg-home').textContent = me.name;
+  const rv = rivalOf(homeIdx);
+  const line = $('#rival-line');
+  if (!rv) { line.textContent = 'No rival yet. Be the first on the board.'; $('#lg-rival').textContent = 'Country to beat'; return; }
+  const r = rv.c;
+  $('#lg-rival').textContent = r.name;
+  if (rv.ahead) {
+    const need = r.count - me.count + 1;
+    line.innerHTML = '<strong>' + fmt.format(need) + '</strong> ' + (need === 1 ? 'dot' : 'dots') + ' to pass <span class="flag">' + flagOf(r.a2) + '</span> ' + esc(r.name) + ' (' + ordinal(rv.rank) + ')';
+  } else {
+    const lead = me.count - r.count;
+    line.innerHTML = 'You lead <span class="flag">' + flagOf(r.a2) + '</span> ' + esc(r.name) + ' by <strong>' + fmt.format(lead) + '</strong> dots. Hold the line.';
+  }
+  const sum = me.count + r.count || 1;
+  $('#duel .a').style.flex = String(me.count / sum);
+  $('#duel .b').style.flex = String(r.count / sum);
+  $('#duel-a').textContent = me.name + ' ' + fmt.format(me.count);
+  $('#duel-b').textContent = fmt.format(r.count) + ' ' + r.name;
+}
+function renderBoard(){
+  const r = ranking(mode);
+  const rv = homeIdx >= 0 ? rivalOf(homeIdx) : null;
+  const me = countries[homeIdx];
+  const val = (c) => mode === 'capita' ? c.count / c.pop : c.count;
+  const show = (c) => mode === 'capita' ? fmt1.format(val(c)) : fmt.format(c.count);
+  const max = r.length ? val(r[0]) : 1;
+  const row = (c, i) => {
+    const cls = c === me ? 'is-home' : (rv && c === rv.c ? 'is-rival' : '');
+    return '<li class="' + cls + '"><span class="bar" style="width:' + (val(c)/max*100).toFixed(1) + '%"></span>' +
+      '<span class="rk">' + (i+1) + '</span><span class="flag">' + flagOf(c.a2) + '</span>' +
+      '<span class="nm">' + esc(c.name) + '</span><span class="val">' + show(c) + '</span></li>';
+  };
+  let html = r.slice(0, 12).map(row).join('');
+  const myPos = r.indexOf(me);
+  if (myPos >= 12) {
+    html += '<li class="gap" aria-hidden="true"></li>';
+    if (myPos - 1 >= 12) html += row(r[myPos-1], myPos-1);
+    html += row(me, myPos);
+  }
+  $('#board').innerHTML = html;
+  $('#board-note').textContent = mode === 'capita'
+    ? 'Dots per million people. Countries with at least 20 dots. Small countries can win this one.'
+    : 'Top 12 by total dots placed.';
+}
+function renderAll(){ renderCounter(); renderTeam(); renderBoard(); }
+
+/* ---------- Feed ---------- */
+const feed = [];
+function pushFeed(item){
+  item.t = Date.now(); feed.unshift(item); if (feed.length > 14) feed.pop(); renderFeed();
+}
+function ago(t){ const s = Math.round((Date.now() - t)/1000); return s < 5 ? 'now' : s < 60 ? s + 's' : Math.round(s/60) + 'm'; }
+function renderFeed(){
+  $('#feed').innerHTML = feed.map(f =>
+    '<li class="' + (f.kind || '') + '"><span class="flag">' + f.flag + '</span><span class="txt">' + f.html + '</span><span class="t">' + ago(f.t) + '</span></li>'
+  ).join('');
+}
+setInterval(renderFeed, 5000);
+
+/* ---------- Adding dots (simulated others + the viewer) ---------- */
+function applyPurchase(ci, n, firstPoint, mine){
+  const before = ranking('total');
+  const c = countries[ci];
+  const oldPos = before.indexOf(c);
+  const added = [];
+  for (let k = 0; k < n; k++) added.push(addDot(ci, k === 0 && firstPoint ? firstPoint : samplePoint(ci), mine));
+  c.count += n;
+  const after = ranking('total');
+  const newPos = after.indexOf(c);
+  const color = ci === homeIdx ? T.home : T.dot;
+  added.slice(0, 6).forEach(d => pulse(d, mine ? T.home : color));
+  // Overtake news: the country now directly below
+  let passed = null;
+  if (oldPos === -1 || newPos < oldPos) {
+    const below = after[newPos + 1];
+    // No headlines for sensitive pairs: the counts move, the feed stays quiet
+    if (below && below !== c && newPos < 40 && !isBlocked(c.a2, below.a2)) passed = below;
+  }
+  return {added, passed, newPos};
+}
+function simulate(){
+  if (!document.hidden && countries.length) {
+    const pool = countries.filter(c => c.count > 0);
+    const weights = pool.map(c => Math.pow(c.count + 30, .85));
+    let x = Math.random() * weights.reduce((a,b) => a + b, 0), pick = pool[0];
+    for (let i = 0; i < pool.length; i++) { x -= weights[i]; if (x <= 0) { pick = pool[i]; break; } }
+    const n = [1,1,1,1,1,5,5,25][Math.floor(Math.random()*8)];
+    const ci = countries.indexOf(pick);
+    const res = applyPurchase(ci, n, null, false);
+    pushFeed({flag:flagOf(pick.a2), html:'Someone in ' + esc(pick.name) + ' added ' + n + (n === 1 ? ' dot' : ' dots')});
+    if (res.passed) pushFeed({kind:'overtake', flag:flagOf(pick.a2), html:esc(pick.name) + ' passed <span class="flag">' + flagOf(res.passed.a2) + '</span> ' + esc(res.passed.name) + ' and is now ' + ordinal(res.newPos + 1)});
+    drawBase(); renderAll();
+  }
+  setTimeout(simulate, 1800 + Math.random()*2600);
+}
+
+/* ---------- Hover + click ---------- */
+const mapEl = $('#map'), tip = $('#tip');
+function eventLonLat(ev){
+  const r = mapEl.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const ll = proj.invert([x, y]);
+  return {x, y, ll};
+}
+let hoverRaf = 0, lastEv = null;
+mapEl.addEventListener('pointermove', (ev) => {
+  if (!proj || ev.pointerType === 'touch') return;
+  lastEv = ev;
+  if (hoverRaf) return;
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0;
+    const {x, y, ll} = eventLonLat(lastEv);
+    const i = ll ? countryAt(ll[0], ll[1]) : -1;
+    if (i !== hoverIdx) { hoverIdx = i; drawBase(); }
+    if (i >= 0) {
+      const c = countries[i];
+      tip.innerHTML = '<span class="flag">' + flagOf(c.a2) + '</span> <strong>' + esc(c.name) + '</strong> · ' + fmt.format(c.count) + ' dots' + (c.count ? ' · ' + ordinal(rankOf(c)) : '');
+      tip.style.left = Math.min(Math.max(x, 90), W - 90) + 'px'; tip.style.top = Math.max(y, 40) + 'px';
+      tip.hidden = false;
+    } else tip.hidden = true;
+  });
+});
+mapEl.addEventListener('pointerleave', () => { tip.hidden = true; if (hoverIdx !== -1) { hoverIdx = -1; drawBase(); } });
+mapEl.addEventListener('click', (ev) => {
+  if (!proj) return;
+  const {ll} = eventLonLat(ev);
+  const i = ll ? countryAt(ll[0], ll[1]) : -1;
+  if (i < 0) { toast('Tap a country to place your dot there.'); return; }
+  openBuy(i, ll);
+});
+
+/* ---------- Buy dialog ---------- */
+const buyDlg = $('#buy'), shareDlg = $('#share');
+function fillCountrySelect(sel){
+  const sorted = countries.map((c,i) => [c.name, i]).sort((a,b) => a[0].localeCompare(b[0]));
+  sel.innerHTML = sorted.map(([n,i]) => '<option value="' + i + '">' + esc(n) + '</option>').join('');
+}
+function currentPack(){ return PACKS[+document.querySelector('input[name="pack"]:checked').value]; }
+function updateSummary(){
+  const ci = +$('#buy-country').value; const c = countries[ci]; const p = currentPack();
+  const next = c.count + p.n;
+  // where would this country stand after the purchase?
+  const others = ranking('total').filter(x => x !== c);
+  const pos = others.filter(x => x.count >= next).length + 1;
+  const ahead = others.filter(x => x.count >= next && !isBlocked(c.a2, x.a2)).pop();
+  let s = '<span class="flag">' + flagOf(c.a2) + '</span> ' + esc(c.name) + ' goes to <b class="num">' + fmt.format(next) + '</b> dots, ' + ordinal(pos) + ' in the world.';
+  if (ahead) { const need = ahead.count - next + 1; s += ' Then ' + fmt.format(need) + ' more to pass ' + esc(ahead.name) + '.'; }
+  $('#buy-summary').innerHTML = s;
+  $('#buy-pay').textContent = 'Pay $' + p.price + ' with PayPal';
+}
+function openBuy(ci, ll){
+  pending = ll ? {lon:ll[0], lat:ll[1], ci} : null; kickFx();
+  $('#buy-country').value = String(ci);
+  $('#buy-err').textContent = '';
+  const saved = store.get('md-name'); if (saved && !$('#buy-name').value) $('#buy-name').value = saved;
+  updateSummary();
+  buyDlg.showModal();
+  setTimeout(() => $('#buy-name').focus(), 30);
+}
+$('#buy-country').addEventListener('change', () => {
+  const ci = +$('#buy-country').value;
+  if (pending && pending.ci !== ci) { pending = null; }
+  updateSummary();
+});
+document.querySelectorAll('input[name="pack"]').forEach(r => r.addEventListener('change', updateSummary));
+buyDlg.addEventListener('close', () => { pending = null; kickFx(); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+for (const dlg of [buyDlg, shareDlg]) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+$('#buy-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#buy-name').value.trim().replace(/\s+/g, ' ');
+  const err = $('#buy-err');
+  if (name.length < 2) { err.textContent = 'Type a name with at least 2 characters.'; $('#buy-name').focus(); return; }
+  if (BAD_WORDS.some(w => name.toLowerCase().includes(w))) { err.textContent = "This name can't be shown on the map. Choose another one."; $('#buy-name').focus(); return; }
+  err.textContent = '';
+  store.set('md-name', name);
+  const ci = +$('#buy-country').value; const p = currentPack();
+  const btn = $('#buy-pay'); btn.disabled = true; btn.textContent = 'Confirming payment…';
+  setTimeout(() => {
+    const totalBefore = countries.reduce((s,c) => s + c.count, 0);
+    const point = pending && pending.ci === ci ? [pending.lon, pending.lat] : null;
+    pending = null;
+    if (homeIdx !== ci) setHome(ci, false);
+    const res = applyPurchase(ci, p.n, point, true);
+    const c = countries[ci];
+    pushFeed({kind:'mine', flag:flagOf(c.a2), html:'You added ' + p.n + (p.n === 1 ? ' dot' : ' dots') + ' for ' + esc(c.name) + ' as “' + esc(name) + '”'});
+    if (res.passed) pushFeed({kind:'overtake', flag:flagOf(c.a2), html:esc(c.name) + ' passed <span class="flag">' + flagOf(res.passed.a2) + '</span> ' + esc(res.passed.name) + ' and is now ' + ordinal(res.newPos + 1)});
+    drawBase(); renderAll();
+    btn.disabled = false;
+    buyDlg.close();
+    openShare(ci, name, totalBefore + 1, res.added[0]);
+  }, 900);
+});
+
+/* ---------- Share card ---------- */
+async function openShare(ci, name, number, myDot){
+  const c = countries[ci]; const rank = rankOf(c); const rv = rivalOf(ci);
+  let goal = '';
+  if (rv && rv.ahead) goal = fmt.format(rv.c.count - c.count + 1) + ' dots to pass ' + flagOf(rv.c.a2) + ' ' + rv.c.name;
+  else if (rv) goal = 'Ahead of ' + flagOf(rv.c.a2) + ' ' + rv.c.name + ' by ' + fmt.format(c.count - rv.c.count);
+  const text = 'I just put my dot on the world map for ' + flagOf(c.a2) + ' ' + c.name + '. We are ' + ordinal(rank) + (rv && rv.ahead ? ', ' + fmt.format(rv.c.count - c.count + 1) + ' dots behind ' + flagOf(rv.c.a2) + ' ' + rv.c.name : '') + '. Add yours: [link]';
+  $('#share-text').value = text;
+  shareDlg.showModal();
+  try {
+    await Promise.race([
+      Promise.all([
+        document.fonts.load('800 120px "Bricolage Grotesque"'),
+        document.fonts.load('500 40px "IBM Plex Mono"'),
+        document.fonts.load('60px "Noto Color Emoji"', flagOf(c.a2))
+      ]),
+      new Promise(r => setTimeout(r, 1500))
+    ]);
+  } catch(e) {}
+  drawCard(c, name, number, rank, goal, myDot);
+}
+function drawCard(c, name, number, rank, goal, myDot){
+  const cv = $('#card'), x = cv.getContext('2d'); const w = 1080, h = 1350;
+  const ink = '#E8F0F5', mute = '#8FA3B3', pink = '#FF4F8B', amber = '#F2B33D';
+  const g = x.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0D1822'); g.addColorStop(1,'#132A3B');
+  x.fillStyle = g; x.fillRect(0,0,w,h);
+  x.fillStyle = mute; x.font = '600 30px "IBM Plex Sans", sans-serif';
+  x.fillText('ONE MILLION DOTS', 72, 112);
+  x.fillStyle = pink; x.beginPath(); x.arc(w-96, 102, 16, 0, Math.PI*2); x.fill();
+  x.fillStyle = ink; x.font = '800 150px "Bricolage Grotesque", sans-serif';
+  x.fillText('#' + fmt.format(number), 64, 270);
+  x.fillStyle = mute; x.font = '400 40px "IBM Plex Sans", sans-serif';
+  x.fillText('“' + name + '” is on the world map', 72, 336);
+  // mini map
+  const p = d3.geoNaturalEarth1().fitExtent([[60,380],[w-60,840]], landFC);
+  const gp = d3.geoPath(p, x);
+  x.beginPath(); gp(landFC); x.fillStyle = '#1F3446'; x.fill();
+  x.beginPath(); gp(c.feature); x.fillStyle = 'rgba(255,79,139,.22)'; x.fill();
+  const ci = countries.indexOf(c);
+  x.globalAlpha = .55; x.fillStyle = '#5F82A0';
+  for (const d of dots) { if (d.ci === ci) continue; const q = p([d.lon,d.lat]); x.fillRect(q[0]-1.2,q[1]-1.2,2.4,2.4); }
+  x.globalAlpha = 1; x.fillStyle = pink;
+  for (const d of dots) { if (d.ci !== ci) continue; const q = p([d.lon,d.lat]); x.fillRect(q[0]-1.4,q[1]-1.4,2.8,2.8); }
+  if (myDot) {
+    const q = p([myDot.lon, myDot.lat]);
+    x.beginPath(); x.arc(q[0], q[1], 26, 0, Math.PI*2); x.fillStyle = 'rgba(255,79,139,.25)'; x.fill();
+    x.beginPath(); x.arc(q[0], q[1], 11, 0, Math.PI*2); x.fillStyle = pink; x.fill();
+    x.lineWidth = 4; x.strokeStyle = '#fff'; x.stroke();
+  }
+  // team block
+  x.font = '76px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  x.fillText(flagOf(c.a2), 70, 975);
+  x.fillStyle = ink; x.font = '800 72px "Bricolage Grotesque", sans-serif';
+  x.fillText(c.name, 172, 972);
+  x.fillStyle = mute; x.font = '500 38px "IBM Plex Mono", monospace';
+  x.fillText(ordinal(rank) + ' in the world · ' + fmt.format(c.count) + ' dots', 72, 1046);
+  if (goal) {
+    x.fillStyle = amber; x.font = '600 42px "IBM Plex Sans", "Noto Color Emoji", sans-serif';
+    x.fillText(goal, 72, 1120);
+  }
+  x.fillStyle = ink; x.font = '600 40px "IBM Plex Sans", sans-serif';
+  x.fillText('Add yours for $1', 72, 1262);
+  x.fillStyle = mute; x.font = '400 30px "IBM Plex Sans", sans-serif';
+  x.fillText('prototype', w - 72 - x.measureText('prototype').width, 1262);
+}
+$('#copy').addEventListener('click', () => {
+  const ta = $('#share-text');
+  const fallback = () => { ta.focus(); ta.select(); toast('Text selected. Press Ctrl+C to copy.'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => toast('Copied'), fallback);
+  else fallback();
+});
+
+/* ---------- Home country ---------- */
+function setHome(i, announce = true){
+  homeIdx = i; $('#home-select').value = String(i);
+  store.set('md-home', countries[i].a2 || countries[i].id);
+  drawBase(); renderTeam(); renderBoard();
+  if (announce) toast('Your country: ' + countries[i].name);
+}
+$('#home-select').addEventListener('change', (e) => setHome(+e.target.value));
+$('#team-add').addEventListener('click', () => openBuy(homeIdx, null));
+$('#cta').addEventListener('click', () => openBuy(homeIdx, null));
+for (const [id, m] of [['#tab-total','total'],['#tab-capita','capita']]) {
+  $(id).addEventListener('click', () => {
+    mode = m;
+    $('#tab-total').setAttribute('aria-selected', String(m === 'total'));
+    $('#tab-capita').setAttribute('aria-selected', String(m === 'capita'));
+    renderBoard();
+  });
+}
+
+/* ---------- Boot ---------- */
+async function boot(){
+  readTheme();
+  let topo;
+  try {
+    const res = await fetch('countries-110m.json');
+    if (!res.ok) throw new Error(res.status);
+    topo = await res.json();
+  } catch (e) {
+    $('#loading').textContent = "The map didn't load. Reload the page to try again.";
+    return;
+  }
+  const all = topojson.feature(topo, topo.objects.countries).features.filter(f => f.id !== '010');
+  landFC = {type:'FeatureCollection', features: all};
+  borders = topojson.mesh(topo, topo.objects.countries, (a, b) => a !== b);
+  const metaById = new Map(META.map(m => [m[1], m]));
+  countries = all.map(f => {
+    const m = metaById.get(f.id);
+    return {id:f.id, a2:m ? m[0] : null, name:m ? m[2] : f.properties.name, pop:m ? m[3] : null, count:0, feature:f, bounds:d3.geoBounds(f)};
+  });
+  countries.forEach((c, i) => { if (c.a2) byA2.set(c.a2, i); });
+
+  sProj = d3.geoNaturalEarth1().fitSize([SW, SH], landFC);
+  sPathGen = d3.geoPath(sProj, sctx);
+  for (const [a2, n] of Object.entries(SEED)) {
+    const i = byA2.get(a2); if (i === undefined) continue;
+    countries[i].count = n;
+    for (let k = 0; k < n; k++) addDot(i, samplePoint(i), false);
+  }
+
+  fillCountrySelect($('#home-select'));
+  fillCountrySelect($('#buy-country'));
+  // Home country: remembered choice, else the browser's region, else Kazakhstan
+  const saved = store.get('md-home');
+  // Only an explicit region in the browser language (e.g. ru-KZ) counts; "ru" alone says nothing about the country
+  let region = null;
+  try { const tag = (navigator.languages || [navigator.language]).find(l => /-[A-Za-z]{2}$/.test(l)); if (tag) region = tag.slice(-2).toUpperCase(); } catch(e) {}
+  const pickA2 = [saved, region, 'KZ'].find(a => a && byA2.has(a));
+  homeIdx = byA2.get(pickA2);
+  $('#home-select').value = String(homeIdx);
+
+  $('#loading').hidden = true;
+  new ResizeObserver(() => resize()).observe(mapEl);
+  resize();
+  renderAll();
+  const kz = countries[homeIdx];
+  pushFeed({flag:flagOf('BR'), html:'Brazil passed <span class="flag">' + flagOf('MX') + '</span> Mexico and is now #2', kind:'overtake'});
+  pushFeed({flag:flagOf(kz.a2), html:'Someone in ' + esc(kz.name) + ' added 5 dots'});
+  setTimeout(simulate, 2200);
+
+  const onTheme = () => { readTheme(); drawBase(); };
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onTheme);
+  new MutationObserver(onTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+}
+boot();
+})();
+</script>

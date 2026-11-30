@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Orders · One Million Dots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Color+Emoji&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="notice" id="test-notice" hidden>Test mode: these are orders from this browser only.</div>
+<main class="wrap page">
+  <div class="toolbar">
+    <h1>Orders</h1>
+    <div class="row" id="who-row" hidden>
+      <span class="muted" id="who"></span>
+      <button class="btn sm" type="button" id="logout">Sign out</button>
+    </div>
+  </div>
+
+  <form class="login" id="login" hidden novalidate>
+    <p class="muted" style="margin:0">Sign in with the admin account you created in Supabase.</p>
+    <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username"></div>
+    <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div>
+    <p class="err" id="login-err"></p>
+    <button class="btn primary" type="submit" id="login-btn">Sign in</button>
+  </form>
+
+  <section id="panel" hidden>
+    <div class="stats" style="margin-bottom:16px">
+      <div class="stat"><b id="st-pending">0</b><span>waiting · <span id="st-pending-sum">$0</span></span></div>
+      <div class="stat"><b id="st-confirmed">0</b><span>confirmed · <span id="st-confirmed-sum">$0</span></span></div>
+      <div class="stat"><b id="st-dots">0</b><span>dots on the map</span></div>
+    </div>
+    <div class="toolbar" style="margin-bottom:12px">
+      <div class="tabs" role="tablist" aria-label="Order status">
+        <button type="button" role="tab" data-status="pending" aria-selected="true">Waiting</button>
+        <button type="button" role="tab" data-status="confirmed" aria-selected="false">Confirmed</button>
+        <button type="button" role="tab" data-status="rejected" aria-selected="false">Rejected</button>
+      </div>
+      <input id="search" type="search" placeholder="Find by code or name" aria-label="Find by code or name">
+    </div>
+    <p class="fine" style="margin:0 0 10px">Match the code from the PayPal payment note, check the amount, then confirm. Reject names you won't show and refund those payments in PayPal.</p>
+    <div class="table-wrap">
+      <table class="orders">
+        <thead><tr><th>Created</th><th>Code</th><th>Amount</th><th>Dots</th><th>Country</th><th>Name</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="empty-note" id="empty" hidden style="margin-top:10px">Nothing here.</p>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="shared.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

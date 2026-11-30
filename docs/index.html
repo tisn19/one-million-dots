@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>One Million Dots</title>
+<meta name="description" content="Put your name on the world map for $1. Every dot counts for your country.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600&family=Noto+Color+Emoji&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="notice" id="test-notice" hidden>Test mode: orders are kept only in this browser. Nothing is charged.</div>
+
+<header class="wrap top">
+  <div class="brand">
+    <a class="logo" href="./"><i aria-hidden="true"></i>One Million Dots</a>
+    <p class="tagline">Put your name on the world map for $1. Every dot counts for your country.</p>
+  </div>
+  <div class="counter" aria-live="polite">
+    <div class="counter-row"><span class="counter-big" id="total">0</span><span class="counter-goal">/ 1,000,000 dots</span></div>
+    <div class="progress" aria-hidden="true"><b id="progress" style="width:0"></b></div>
+    <div class="counter-sub"><span class="num" id="countries">0</span> countries on the board</div>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <section class="stage" aria-label="World map">
+    <div class="map" id="map">
+      <canvas id="base" role="img" aria-label="World map with dots. Click a country to place your dot."></canvas>
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <div class="map-msg" id="map-msg">Loading the map…</div>
+      <div class="map-empty" id="map-empty" hidden>The map is empty. Your dot can be the first.</div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <div class="stage-foot">
+      <ul class="legend">
+        <li><span class="sw home"></span><span id="lg-home">Your country</span></li>
+        <li><span class="sw rival"></span><span id="lg-rival">Country to beat</span></li>
+        <li><span class="sw dot"></span>Everyone else</li>
+        <li id="lg-pend" hidden><span class="sw pend"></span>Your dot, waiting for payment check</li>
+      </ul>
+      <div class="cta-row">
+        <span>Click any country to place a dot</span>
+        <button class="btn primary" id="cta" type="button">Place your dot</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="rail">
+    <section class="panel" id="my-panel" aria-labelledby="h-my" hidden>
+      <div class="panel-head"><h2 id="h-my">Your orders</h2></div>
+      <ul class="my-orders" id="my-orders"></ul>
+    </section>
+
+    <section class="panel" aria-labelledby="h-team">
+      <div class="panel-head">
+        <h2 id="h-team">Your country</h2>
+        <select class="home-select" id="home-select" aria-label="Choose your country"></select>
+      </div>
+      <div class="team-main">
+        <span class="flag" id="team-flag"></span>
+        <div>
+          <div class="team-rank" id="team-rank">–</div>
+          <div class="team-meta" id="team-meta"></div>
+        </div>
+      </div>
+      <p class="rival-line" id="rival-line"></p>
+      <div id="duel-wrap" hidden>
+        <div class="duel" aria-hidden="true"><span class="a" id="duel-a-bar"></span><span class="b" id="duel-b-bar"></span></div>
+        <div class="duel-labels" aria-hidden="true" style="margin-top:6px"><span id="duel-a"></span><span id="duel-b"></span></div>
+      </div>
+      <button class="btn primary block" id="team-add" type="button">Add dots</button>
+    </section>
+
+    <section class="panel" aria-labelledby="h-board">
+      <div class="panel-head">
+        <h2 id="h-board">Leaderboard</h2>
+        <div class="tabs" role="tablist" aria-label="Ranking">
+          <button type="button" role="tab" id="tab-total" aria-selected="true">Total dots</button>
+          <button type="button" role="tab" id="tab-capita" aria-selected="false">Per million people</button>
+        </div>
+      </div>
+      <ol class="board" id="board"></ol>
+      <p class="board-note" id="board-note"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-feed">
+      <div class="panel-head"><h2 id="h-feed">Latest dots</h2></div>
+      <ul class="feed" id="feed" aria-live="polite"></ul>
+      <p class="empty-note" id="feed-empty">No dots yet.</p>
+    </section>
+  </aside>
+</main>
+
+<footer class="wrap foot">
+  <a href="terms.html">Terms and refunds</a>
+  <span id="contact"></span>
+</footer>
+
+<dialog id="buy" aria-labelledby="buy-title">
+  <form class="dlg" id="buy-form" novalidate>
+    <div class="dlg-head">
+      <h3 id="buy-title">Place your dot</h3>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <div class="field">
+      <label for="buy-country">Country</label>
+      <select id="buy-country"></select>
+    </div>
+    <div class="field">
+      <label for="buy-name">Name on your dot</label>
+      <input id="buy-name" maxlength="24" autocomplete="nickname" placeholder="e.g. Timur from Almaty">
+      <p class="err" id="buy-err"></p>
+    </div>
+    <fieldset class="packs">
+      <legend>How many dots</legend>
+      <label class="pack"><input type="radio" name="pack" value="0" id="pack-1" checked><span><b>1</b><em>$1</em></span></label>
+      <label class="pack"><input type="radio" name="pack" value="1" id="pack-5"><span><b>5</b><em>$4 · save 20%</em></span></label>
+      <label class="pack"><input type="radio" name="pack" value="2" id="pack-25"><span><b>25</b><em>$15 · save 40%</em></span></label>
+    </fieldset>
+    <p class="summary" id="buy-summary"></p>
+    <label class="check"><input type="checkbox" id="buy-terms"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">terms and refund policy</a>. My name will be shown publicly on the map.</span></label>
+    <button class="btn primary block" type="submit" id="buy-next">Continue to payment</button>
+  </form>
+</dialog>
+
+<dialog id="pay" aria-labelledby="pay-title">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h3 id="pay-title">Pay <span id="pay-amount">$1</span> with PayPal</h3>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <div class="code-box">
+      <div>
+        <div class="fine">Your order code</div>
+        <div class="code" id="pay-code">MD-00000</div>
+      </div>
+      <button class="btn sm" type="button" id="copy-code">Copy</button>
+    </div>
+    <ol class="steps">
+      <li>Open PayPal and send <b id="pay-amount-2">$1 USD</b>.</li>
+      <li>In the note to the seller, paste your code <b id="pay-code-2">MD-00000</b>.</li>
+      <li>If PayPal asks what the payment is for, choose <b>goods or services</b>.</li>
+    </ol>
+    <a class="btn paypal block" id="pay-link" href="#" target="_blank" rel="noopener">Open PayPal</a>
+    <p class="fine" id="payee" hidden></p>
+    <p class="fine" id="pay-missing" hidden>The PayPal link isn't set up yet, so payment isn't possible right now.</p>
+    <p class="fine">We match payments by hand, usually within 24 hours. Your dot shows up on the map for everyone once the payment is confirmed. If we can't match it, we refund you.</p>
+    <button class="btn block" type="button" data-close>Done</button>
+  </div>
+</dialog>
+
+<dialog id="share" aria-labelledby="share-title">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h3 id="share-title">You're on the map</h3>
+      <button class="x" type="button" data-close aria-label="Close">×</button>
+    </div>
+    <canvas class="share-canvas" id="card" width="1080" height="1350" role="img" aria-label="Share card"></canvas>
+    <textarea class="share-text" id="share-text" rows="3" readonly aria-label="Share text"></textarea>
+    <div class="row">
+      <button class="btn primary" type="button" id="save-card">Save image</button>
+      <button class="btn" type="button" id="copy">Copy text</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="shared.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

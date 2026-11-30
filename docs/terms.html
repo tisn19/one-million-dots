@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Terms and refunds · One Million Dots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap page narrow">
+  <a class="logo" href="./"><i aria-hidden="true"></i>One Million Dots</a>
+  <h1>Terms and refunds</h1>
+  <p class="muted">Last updated: <span id="updated">December 2026</span></p>
+
+  <h2>What you buy</h2>
+  <p>You pay for a dot on the One Million Dots world map, shown with the name you choose and counted for the country you choose. A pack adds that many dots for the same name and country. It is a digital placement on this website. It is not a donation, an investment or a share in anything.</p>
+
+  <h2>How payment works</h2>
+  <p>You pay through PayPal and put your order code in the payment note. We match payments to codes by hand, usually within 24 hours. Your dot appears for everyone once the payment is confirmed. Prices are in US dollars.</p>
+
+  <h2>Names</h2>
+  <p>Your name is public on the map. Don't use someone else's name without their consent, and don't use insults, hate, adult content, ads or links. We can refuse or remove a name like that; if we refuse it before it goes on the map, we refund you.</p>
+
+  <h2>Refunds</h2>
+  <ul>
+    <li>If we can't match your payment to an order, or we refuse the name, we refund the full amount through PayPal.</li>
+    <li>You can ask for a refund within 7 days of payment. We then remove your dots from the map.</li>
+    <li>Write to us with your order code. <span id="contact-line">Contact details will be added here before launch.</span></li>
+  </ul>
+
+  <h2>How long the map stays up</h2>
+  <p>We intend to keep the map online, but we can't promise it forever. If the project closes, the map is not refunded after the 7-day window.</p>
+
+  <h2>Your data</h2>
+  <p>We store the name, country and map position of your order, and the order code. PayPal handles the payment; we see what PayPal shows us as the seller (your PayPal name, email and the note). We don't sell this data.</p>
+</main>
+<script src="config.js"></script>
+<script>
+  (function(){
+    var c = window.MD_CONFIG || {};
+    if (c.contactEmail) document.getElementById('contact-line').textContent = 'Email: ' + c.contactEmail;
+  })();
+</script>
+</body>
+</html>

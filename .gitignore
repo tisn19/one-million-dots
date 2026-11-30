@@ -1,0 +1,6 @@
+# local preview copies and editor files
+.preview/
+.claude/
+*.log
+.DS_Store
+Thumbs.db
