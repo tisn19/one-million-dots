@@ -226,10 +226,10 @@ function renderMy(){
     const c = countries[byId.get(m.country)];
     const idx = myOrders.length - 1 - i;
     const act = m.status === 'pending'
-      ? '<button class="btn sm" type="button" data-pay="' + idx + '">Payment details</button>'
+      ? '<button class="btn sm" type="button" data-pay="' + idx + '">' + (AUTO_PAY ? 'Pay now' : 'Payment details') + '</button>'
       : m.status === 'confirmed' ? '<button class="btn sm" type="button" data-share="' + idx + '">Share</button>' : '';
     return '<li><span class="o-main"><span class="flag">' + flagOf(c && c.a2) + '</span> ' + m.dots + (m.dots === 1 ? ' dot' : ' dots') + ' as “' + esc(m.name) + '”</span>' + act +
-      '<span class="o-sub"><span class="pill ' + esc(m.status) + '">' + STATUS[m.status] + '</span><span class="num">' + esc(m.code) + '</span><span>' + money(m.amount) + '</span></span></li>';
+      '<span class="o-sub"><span class="pill ' + esc(m.status) + '">' + (m.status === 'pending' && AUTO_PAY ? 'Waiting for payment' : STATUS[m.status]) + '</span><span class="num">' + esc(m.code) + '</span><span>' + money(m.amount) + '</span></span></li>';
   }).join('');
 }
 function renderAll(){ renderCounter(); renderTeam(); renderBoard(); renderFeed(); renderMy(); }
@@ -328,11 +328,101 @@ $('#buy-form').addEventListener('submit', async (e) => {
   }
 });
 
+/* ---------- Automatic payment: PayPal Checkout through the `paypal` server function ---------- */
+const AUTO_PAY = !!cfg.paypalClientId && backend.mode === 'live';
+const FN_URL = String(cfg.supabaseUrl || '').replace(/\/$/, '') + '/functions/v1/paypal';
+const PAY_ERR = {
+  INSTRUMENT_DECLINED: 'This payment was declined. Try another card or payment method.',
+  not_pending: 'This order is already paid or closed. Check Your orders.',
+  verify_failed: "We couldn't verify this payment. If money was taken, write to us with your order code.",
+  not_configured: "Payments aren't switched on yet. Try again later.",
+  not_found: "We couldn't find this order. Place your dot again."
+};
+let sdkPromise = null, ppButtons = null;
+function loadPayPal(){
+  if (window.paypal) return Promise.resolve(window.paypal);
+  if (!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(cfg.paypalClientId) + '&currency=USD&intent=capture&components=buttons';
+    s.onload = () => window.paypal ? resolve(window.paypal) : reject(new Error('paypal_sdk'));
+    s.onerror = () => { sdkPromise = null; reject(new Error('paypal_sdk')); };
+    document.head.appendChild(s);
+  });
+  return sdkPromise;
+}
+async function callPay(action, payload){
+  let r;
+  try {
+    r = await fetch(FN_URL, {method:'POST', headers:{'content-type':'application/json', apikey: cfg.supabaseAnonKey}, body: JSON.stringify(Object.assign({action}, payload))});
+  } catch (e) { const err = new Error('network'); err.code = 'network'; throw err; }
+  let data = {}; try { data = await r.json(); } catch (e) {}
+  if (!r.ok && r.status !== 202) { const err = new Error(data.error || 'server'); err.code = data.error || 'server'; throw err; }
+  return data;
+}
+function payStatus(text){ const s = $('#pay-status'); s.textContent = text || ''; s.hidden = !text; }
+async function onPaid(idx){
+  const m = myOrders[idx];
+  m.status = 'confirmed'; store.setJSON('md-my-orders', myOrders);
+  payDlg.close();
+  await refresh(true);
+  toast('Paid. Your dot is on the map.');
+  openShare(idx);
+}
+async function renderButtons(idx){
+  const m = myOrders[idx]; const box = $('#pp-buttons');
+  $('#pay-err').textContent = ''; payStatus('');
+  box.innerHTML = '<p class="fine">Loading PayPal…</p>';
+  try { await loadPayPal(); }
+  catch (e) {
+    box.innerHTML = '';
+    $('#pay-err').textContent = "PayPal didn't load. Check your connection, or use the PayPal link below.";
+    $('#pay-manual').hidden = false; return;
+  }
+  if (ppButtons && ppButtons.close) { try { ppButtons.close(); } catch (e) {} }
+  box.innerHTML = '';
+  ppButtons = window.paypal.Buttons({
+    style: {layout:'vertical', color:'gold', shape:'rect', label:'pay', height:45},
+    createOrder: async () => {
+      $('#pay-err').textContent = '';
+      const r = await callPay('create', {code: m.code});
+      return r.id;
+    },
+    onApprove: async (data, actions) => {
+      payStatus('Confirming your payment…');
+      try {
+        const r = await callPay('capture', {code: m.code, paypalOrderId: data.orderID});
+        if (r.status === 'confirmed') return onPaid(idx);
+        payStatus('PayPal is still checking this payment. Your dot appears once it clears. You can close this window.');
+      } catch (e) {
+        if (e.code === 'INSTRUMENT_DECLINED') { payStatus(''); return actions.restart(); }
+        payStatus('');
+        $('#pay-err').textContent = PAY_ERR[e.code] || "Something went wrong while confirming. If money was taken, write to us with your order code.";
+      }
+    },
+    onCancel: () => { $('#pay-err').textContent = 'Payment cancelled. Your order is saved, so you can pay later from Your orders.'; },
+    onError: (err) => {
+      console.error(err);
+      payStatus('');
+      $('#pay-err').textContent = PAY_ERR[err && err.message] || "PayPal couldn't start the payment. Try again in a moment.";
+    }
+  });
+  try { await ppButtons.render(box); }
+  catch (e) { console.error(e); $('#pay-err').textContent = "PayPal buttons couldn't be shown. Use the PayPal link below."; $('#pay-manual').hidden = false; }
+}
+
 function openPay(idx){
   const m = myOrders[idx]; if (!m) return;
   $('#pay-amount').textContent = money(m.amount);
   $('#pay-amount-2').textContent = money(m.amount) + ' USD';
   $('#pay-code').textContent = m.code; $('#pay-code-2').textContent = m.code;
+  $('#pay-auto').hidden = !AUTO_PAY;
+  $('#pay-manual').hidden = AUTO_PAY;
+  $('#pay-done').textContent = AUTO_PAY ? 'Pay later' : 'Done';
+  if (AUTO_PAY) {
+    const c = countries[byId.get(m.country)];
+    $('#pay-what').innerHTML = m.dots + (m.dots === 1 ? ' dot' : ' dots') + ' for <span class="flag">' + flagOf(c && c.a2) + '</span> ' + esc(c ? c.name : '') + ' as “' + esc(m.name) + '”';
+    $('#pay-code-auto').textContent = m.code;
+  }
   const link = $('#pay-link');
   if (cfg.paypalMe) {
     link.href = 'https://paypal.me/' + encodeURIComponent(cfg.paypalMe) + '/' + encodeURIComponent(String(m.amount)) + 'USD';
@@ -342,6 +432,7 @@ function openPay(idx){
     link.href = '#'; link.setAttribute('aria-disabled', 'true'); $('#pay-missing').hidden = false;
   }
   payDlg.showModal();
+  if (AUTO_PAY) renderButtons(idx);
 }
 function copyText(text, fallbackEl){
   const fallback = () => { if (fallbackEl) { fallbackEl.focus(); if (fallbackEl.select) fallbackEl.select(); } toast('Select the text and copy it.'); };
@@ -392,7 +483,7 @@ function drawCard(c, ci, m, number, rank, goal){
   x.font = '76px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; x.fillText(flagOf(c.a2), 70, 975);
   x.fillStyle = ink; x.font = '800 72px "Bricolage Grotesque", sans-serif'; x.fillText(c.name, 172, 972);
   x.fillStyle = mute; x.font = '500 38px "IBM Plex Mono", monospace';
-  x.fillText((rank ? ordinal(rank) + ' in the world · ' : '') + fmt.format(c.count) + ' dots', 72, 1046);
+  x.fillText((rank ? ordinal(rank) + ' in the world · ' : '') + fmt.format(c.count) + (c.count === 1 ? ' dot' : ' dots'), 72, 1046);
   if (goal) { x.fillStyle = amber; x.font = '600 42px "IBM Plex Sans", "Noto Color Emoji", sans-serif'; x.fillText(goal, 72, 1120); }
   x.fillStyle = ink; x.font = '600 40px "IBM Plex Sans", sans-serif'; x.fillText('Add yours for $1', 72, 1262);
   x.fillStyle = mute; x.font = '400 30px "IBM Plex Sans", sans-serif';

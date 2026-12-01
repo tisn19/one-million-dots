@@ -159,6 +159,9 @@ dialog::backdrop{background:rgba(8,14,20,.55)}
 
 .code-box{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px dashed var(--home);border-radius:12px;padding:12px 14px;background:var(--home-soft)}
 .code-box .code{font-family:var(--font-num);font-size:28px;letter-spacing:.06em}
+.dlg-part{display:flex;flex-direction:column;gap:14px}
+.pp-buttons{min-height:56px}
+.pay-status{margin:0;padding:10px 12px;border-radius:10px;background:var(--ok-soft);color:var(--ok);font-size:14px;font-weight:600}
 .steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .steps b{font-weight:600}
 

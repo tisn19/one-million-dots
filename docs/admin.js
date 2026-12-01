@@ -49,8 +49,11 @@ function render(){
     '<td class="num">' + o.dots + '</td>' +
     '<td>' + countryLabel(o.country) + '</td>' +
     '<td class="name"></td>' +
+    '<td>' + (o.paypal_capture_id ? '<span class="code">' + esc(o.paypal_capture_id) + '</span>' : (o.paypal_order_id ? '<span class="muted">started, not paid</span>' : '<span class="muted">by link</span>')) + '</td>' +
     '<td><div class="actions">' +
-      (status === 'pending' ? btn(o.id, 'confirmed', 'Confirm', true) + btn(o.id, 'rejected', 'Reject') : btn(o.id, 'pending', 'Back to waiting')) +
+      (status === 'pending' ? btn(o.id, 'confirmed', 'Confirm', true) + btn(o.id, 'rejected', 'Reject')
+        : status === 'confirmed' ? btn(o.id, 'rejected', 'Reject') + btn(o.id, 'pending', 'Back to waiting')
+        : btn(o.id, 'pending', 'Back to waiting')) +
     '</div></td></tr>').join('');
   // names are visitors' text: set as text, never markup
   [...$('#rows').querySelectorAll('td.name')].forEach((td, i) => { td.textContent = list[i].name; });
